@@ -1,0 +1,26 @@
+{
+    "configurations": [
+        {
+            "name": "Linux GNU-EFI",
+            "includePath": [
+                "${workspaceFolder}",
+                "/usr/include/efi",
+                "/usr/include/efi/x86_64",
+                "/usr/include/efi/protocol"
+            ],
+            "defines": [
+                "EFI_FUNCTION_WRAPPER"
+            ],
+            "compilerPath": "/usr/bin/gcc",
+            "compilerArgs": [
+                "-ffreestanding",
+                "-fshort-wchar",
+                "-mno-red-zone",
+                "-maccumulate-outgoing-args"
+            ],
+            "cStandard": "c11",
+            "intelliSenseMode": "linux-gcc-x64"
+        }
+    ],
+    "version": 4
+}

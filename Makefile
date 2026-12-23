@@ -12,7 +12,7 @@ main.o: main.c
 MinimalBoot.so: main.o
 	ld -nostdlib -znocombreloc -T $(LDS) -shared -Bsymbolic $(CRT) main.o -L$(LIBDIR) -lefi -lgnuefi -o $@
 MinimalBoot.efi: MinimalBoot.so
-	objcopy -j .text -j .sdata -j .data -j .dynamic -j .dynsym -j .rel -j .rela -j .reloc --target=efi-app-$(ARCH) $< $@
+	objcopy -j .text -j .sdata -j .data -j .dynamic -j .dynsym -j .rel -j .rela -j .reloc --subsystem=10 -O pei-x86-64 $< $@
 clean:
 	rm -f main.o MinimalBoot.so MinimalBoot.efi
 .PHONY: all clean
