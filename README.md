@@ -21,15 +21,17 @@ This produces `MinimalBoot.efi` (with GNU-EFI installed in a standard package lo
 
 The `make` output is unsigned. A separate copy has been signed with a local MOK key and staged at `/boot/efi/EFI/MinimalBoot/MinimalBoot.efi`; its public certificate is `/boot/efi/EFI/MinimalBoot/MOK.der`. The private key is root-only at `/root/minimalboot-mok/`.
 
-An optional `MinimalBoot OS selector` entry is installed in GRUB. GRUB now shows its menu for 15 seconds, but its default remains the existing first Linux Mint entry (`GRUB_DEFAULT=0`). The UEFI firmware BootOrder is unchanged.
+To start MinimalBoot immediately at power-on, configure a UEFI firmware boot entry for `\EFI\MinimalBoot\MinimalBoot.efi` and put it before GRUB/Linux Mint in the firmware boot order. The firmware BootOrder is not changed by this program. This bypasses GRUB on startup; launching MinimalBoot from a GRUB menu does not.
 
-**The MOK certificate has not been enrolled yet.** With Secure Boot enabled, GRUB will not start the selector until you enroll it:
+MinimalBoot starts Mint through its signed Ubuntu shim (`\EFI\ubuntu\shimx64.efi`). Shim continues to GRUB, so hide GRUB's menu to boot its default Mint entry directly: set `GRUB_DEFAULT=0`, `GRUB_TIMEOUT_STYLE=hidden`, and `GRUB_TIMEOUT=0` in `/etc/default/grub`, then run `sudo update-grub`. Confirm that entry 0 is Linux Mint before applying this; the GRUB menu will no longer be shown during normal startup.
+
+**The MOK certificate has not been enrolled yet.** With Secure Boot enabled, firmware will not start the selector until you enroll it:
 
 1. In a local terminal, run `sudo mokutil --import /boot/efi/EFI/MinimalBoot/MOK.der` and choose a one-time enrollment password. Do not send that password in chat.
 2. Reboot. In MokManager, choose **Enroll MOK**, confirm, enter the one-time password, and reboot.
-3. Select **MinimalBoot OS selector** from the GRUB menu to test it.
+3. Use the firmware's one-time boot menu to select MinimalBoot and test it before making it the first boot entry.
 
-Do not disable Secure Boot. Do not select the new entry until enrollment succeeds; the existing Linux Mint default remains available.
+Do not disable Secure Boot. Do not make MinimalBoot the first boot entry until enrollment succeeds; the existing Linux Mint firmware entry remains available as a fallback.
 
 ## VM testing
 
@@ -48,7 +50,8 @@ If a loader is missing or cannot be started, the selector stays open and display
 
 - GOP framebuffer UI with rounded OS cards, icons, labels, selection dots, and a 10-second countdown
 - Discovery of Simple File System handles and UEFI `LoadImage` / `StartImage` chainloading for the two paths above
-- Optional GRUB entry and 15-second menu timeout, with the original default and firmware BootOrder preserved
+- Firmware boot-order setup is performed outside MinimalBoot; the program does not write firmware variables
+- Mint shim-to-GRUB handoff; configure GRUB's timeout to zero to boot its default Mint entry without showing the menu
 - Signed selector staged for local MOK enrollment; Secure Boot remains enabled
 - No full OS boot or physical-hardware validation yet
 
