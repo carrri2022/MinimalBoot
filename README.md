@@ -1,8 +1,11 @@
-# MinimalBoot v0.1 - safe UEFI GUI prototype
+# MinimalBoot
 
-Native x86-64 UEFI graphical selection prototype for Linux Mint / Windows 8.1.
+MinimalBoot is an x86-64 UEFI graphical selector for Linux Mint and Windows 8.1. It renders a dark, rounded-card interface and can chainload the operating-system EFI files from a filesystem visible to firmware:
 
-**Demo only.** It does not boot either OS, change firmware boot order, write to disks, or alter EFI files. The selection is visual only.
+- Linux Mint: `\EFI\ubuntu\shimx64.efi`
+- Windows 8.1: `\EFI\Microsoft\Boot\bootmgfw.efi`
+
+The Mint entry starts Ubuntu's signed shim, which then continues through the installed GRUB configuration. MinimalBoot does not edit boot entries, boot order, disks, or EFI files.
 
 ## Build on Linux Mint
 
@@ -12,40 +15,29 @@ sudo apt install build-essential binutils gnu-efi
 make
 ```
 
-This produces `MinimalBoot.efi` (if GNU-EFI is installed in a standard package location).
+This produces `MinimalBoot.efi` (with GNU-EFI installed in a standard package location).
 
-## Test on your machine safely
+## Test safely
 
-You can run the app from a spare FAT32 USB drive without installing it or changing your normal boot entry:
+The current build is unsigned. Secure Boot will normally reject it when launched directly, so do not disable Secure Boot to test it. Use a disposable UEFI VM with copied EFI files and no physical disks attached. Secure Boot signing and the optional GRUB integration are not implemented yet.
 
-1. Copy `MinimalBoot.efi` to `EFI/MinimalBoot/MinimalBoot.efi` on the USB drive. Do not format a drive for this test or overwrite any existing EFI files.
-2. Reboot and open your firmware's one-time boot menu. Choose the USB drive, then launch that file using the firmware's **Boot from EFI file** option or an EFI shell (`fs0:\EFI\MinimalBoot\MinimalBoot.efi`; the USB may have a different `fsN:` mapping).
-3. Use the controls below, then remove the USB drive after returning to firmware.
-
-Do not change boot order, add a permanent boot entry, or modify your system EFI partition. If Secure Boot rejects the unsigned demo, leave Secure Boot enabled and use a disposable UEFI VM instead.
+Do not install this build as the machine's default bootloader or overwrite an existing EFI file. If you later test on hardware, use a one-time boot method and a backup of the existing EFI files.
 
 ## Controls
 
-- Left/right arrows: change selection and pause countdown
-- Enter: exit the demo
-- Escape: pause countdown
-- Timeout: stops the countdown and leaves the selector open for testing
+- Left/right arrows: change the selected OS and pause the countdown
+- Enter: start the selected OS
+- Escape: pause the countdown and reset it to 10 seconds
+- Countdown: automatically attempts the selected OS after 10 seconds
 
-## What is implemented
+If a loader is missing or cannot be started, the selector stays open and displays an error.
 
-- Dark charcoal UEFI GOP canvas
-- Rounded OS cards, abstract Mint/Windows symbols and selection highlight
-- Selection dots, countdown progress bar and keyboard input
+## Current implementation
 
-## Not yet implemented
-
-- Text labels, exact OS logos and mouse support
-- Boot entry discovery and chainloading
-- Secure Boot signing and real-hardware validation
-
-## Safety
-
-This is untested on physical hardware and may not render correctly on every firmware. The current build does not launch Mint or Windows. Keep existing bootloaders untouched. Secure Boot may refuse unsigned binaries.
+- GOP framebuffer UI with rounded OS cards, icons, labels, selection dots, and a 10-second countdown
+- Discovery of Simple File System handles and UEFI `LoadImage` / `StartImage` chainloading for the two paths above
+- No writes to disks, EFI files, UEFI variables, or boot order
+- No Secure Boot signing, MOK enrollment, GRUB integration, or physical-hardware validation yet
 
 ## References
 
