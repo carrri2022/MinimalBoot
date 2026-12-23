@@ -5,7 +5,7 @@ MinimalBoot is an x86-64 UEFI graphical selector for Linux Mint and Windows 8.1.
 - Linux Mint: `\EFI\ubuntu\shimx64.efi`
 - Windows 8.1: `\EFI\Microsoft\Boot\bootmgfw.efi`
 
-The Mint entry starts Ubuntu's signed shim, which then continues through the installed GRUB configuration. MinimalBoot does not edit boot entries, boot order, disks, or EFI files.
+The Mint entry starts Ubuntu's signed shim, which then continues through the installed GRUB configuration. MinimalBoot itself does not write disks or firmware variables.
 
 ## Build on Linux Mint
 
@@ -17,11 +17,23 @@ make
 
 This produces `MinimalBoot.efi` (with GNU-EFI installed in a standard package location).
 
-## Test safely
+## Secure Boot and installation status
 
-The current build is unsigned. Secure Boot will normally reject it when launched directly, so do not disable Secure Boot to test it. Use a disposable UEFI VM with copied EFI files and no physical disks attached. Secure Boot signing and the optional GRUB integration are not implemented yet.
+The `make` output is unsigned. A separate copy has been signed with a local MOK key and staged at `/boot/efi/EFI/MinimalBoot/MinimalBoot.efi`; its public certificate is `/boot/efi/EFI/MinimalBoot/MOK.der`. The private key is root-only at `/root/minimalboot-mok/`.
 
-Do not install this build as the machine's default bootloader or overwrite an existing EFI file. If you later test on hardware, use a one-time boot method and a backup of the existing EFI files.
+An optional `MinimalBoot OS selector` entry is installed in GRUB. GRUB now shows its menu for 15 seconds, but its default remains the existing first Linux Mint entry (`GRUB_DEFAULT=0`). The UEFI firmware BootOrder is unchanged.
+
+**The MOK certificate has not been enrolled yet.** With Secure Boot enabled, GRUB will not start the selector until you enroll it:
+
+1. In a local terminal, run `sudo mokutil --import /boot/efi/EFI/MinimalBoot/MOK.der` and choose a one-time enrollment password. Do not send that password in chat.
+2. Reboot. In MokManager, choose **Enroll MOK**, confirm, enter the one-time password, and reboot.
+3. Select **MinimalBoot OS selector** from the GRUB menu to test it.
+
+Do not disable Secure Boot. Do not select the new entry until enrollment succeeds; the existing Linux Mint default remains available.
+
+## VM testing
+
+The isolated OVMF test used copied EFI loaders with no host disks or network attached. The Mint shim reached GRUB; Windows Boot Manager reported a missing BCD, as expected without a Windows volume. This verifies loader handoff, not a complete OS boot. Full physical-hardware validation remains outstanding.
 
 ## Controls
 
@@ -36,8 +48,9 @@ If a loader is missing or cannot be started, the selector stays open and display
 
 - GOP framebuffer UI with rounded OS cards, icons, labels, selection dots, and a 10-second countdown
 - Discovery of Simple File System handles and UEFI `LoadImage` / `StartImage` chainloading for the two paths above
-- No writes to disks, EFI files, UEFI variables, or boot order
-- No Secure Boot signing, MOK enrollment, GRUB integration, or physical-hardware validation yet
+- Optional GRUB entry and 15-second menu timeout, with the original default and firmware BootOrder preserved
+- Signed selector staged for local MOK enrollment; Secure Boot remains enabled
+- No full OS boot or physical-hardware validation yet
 
 ## References
 
