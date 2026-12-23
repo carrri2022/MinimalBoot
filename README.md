@@ -27,20 +27,19 @@ Do not change boot order, add a permanent boot entry, or modify your system EFI 
 ## Controls
 
 - Left/right arrows: change selection and pause countdown
-- Enter: confirm demo selection
+- Enter: exit the demo
 - Escape: pause countdown
-- Timeout: chooses Linux Mint *in demo mode*, then exits
+- Timeout: stops the countdown and leaves the selector open for testing
 
 ## What is implemented
 
-- Dark charcoal UEFI GOP canvas with a subtle gradient
-- Rounded OS cards, abstract Mint/Windows symbols, bitmap labels and selection highlight
-- Selection dots, countdown text and keyboard input
-- Demo-only text confirmation after selection
+- Dark charcoal UEFI GOP canvas
+- Rounded OS cards, abstract Mint/Windows symbols and selection highlight
+- Selection dots, countdown progress bar and keyboard input
 
 ## Not yet implemented
 
-- Exact OS logos, mouse support
+- Text labels, exact OS logos and mouse support
 - Boot entry discovery and chainloading
 - Secure Boot signing and real-hardware validation
 
