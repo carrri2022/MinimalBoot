@@ -1,16 +1,19 @@
 #include <efi.h>
 #include <efilib.h>
 
+/* GOP framebuffer state shared by the drawing helpers. */
 static EFI_GRAPHICS_OUTPUT_PROTOCOL *gop;
 static UINTN sw, sh;
 static EFI_GRAPHICS_OUTPUT_BLT_PIXEL *pixels;
 
+/* Shim requires SBAT metadata on second-stage EFI applications. */
 static const char sbat[] __attribute__((section(".sbat"), used)) =
     "sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md\n"
     "minimalboot,1,MinimalBoot,MinimalBoot,1,https://github.com/carrri2022/MinimalBoot\n";
 
 static const char glyph_chars[] =
     " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.!-";
+/* Each glyph is seven 5-bit rows; glyph_chars[i] maps to glyphs[i]. */
 static const UINT8 glyphs[][7] = {
     {0,0,0,0,0,0,0},
     {14,17,17,31,17,17,17}, {30,17,17,30,17,17,30},
@@ -48,11 +51,13 @@ static const UINT8 glyphs[][7] = {
     {0,0,0,0,0,0,31}
 };
 
+/* GOP stores color channels in BGR byte order, despite this RGB interface. */
 static EFI_GRAPHICS_OUTPUT_BLT_PIXEL col(UINT8 r, UINT8 g, UINT8 b) {
     EFI_GRAPHICS_OUTPUT_BLT_PIXEL c = {b,g,r,0};
     return c;
 }
 
+/* Clip rectangles against the framebuffer before filling their pixels. */
 static void rect(INTN x, INTN y, INTN w, INTN h, EFI_GRAPHICS_OUTPUT_BLT_PIXEL c) {
     if (x < 0) {w += x; x = 0;}
     if (y < 0) {h += y; y = 0;}
@@ -67,12 +72,14 @@ static void rect(INTN x, INTN y, INTN w, INTN h, EFI_GRAPHICS_OUTPUT_BLT_PIXEL c
     }
 }
 
+/* Integer square root keeps rounded-corner drawing independent of libm. */
 static INTN isqrt(INTN n) {
     INTN x=0;
     while ((x+1)*(x+1)<=n) x++;
     return x;
 }
 
+/* Build a rounded rectangle from clipped rectangles and corner scanlines. */
 static void round_rect(INTN x, INTN y, INTN w, INTN h, INTN radius,
                        EFI_GRAPHICS_OUTPUT_BLT_PIXEL c) {
     if (radius<=0) {rect(x,y,w,h,c); return;}
@@ -88,12 +95,14 @@ static void round_rect(INTN x, INTN y, INTN w, INTN h, INTN radius,
     }
 }
 
+/* Return one row of a glyph, or a blank row for unsupported characters. */
 static UINT8 glyph_row(char c, UINTN row) {
     for (UINTN i=0; i<sizeof(glyph_chars)-1; i++)
         if (glyph_chars[i]==c) return glyphs[i][row];
     return 0;
 }
 
+/* Text uses six columns per character: five for the glyph and one for spacing. */
 static INTN text_width(const char *text, INTN scale) {
     UINTN length=0;
     while (text[length]) length++;
@@ -113,11 +122,14 @@ static void draw_text(INTN x, INTN y, INTN scale, const char *text,
     }
 }
 
+/* The UI uses a compact built-in bitmap font, avoiding filesystem assets. */
+/* Center a string horizontally using the current display width. */
 static void draw_centered_text(INTN y, INTN scale, const char *text,
                                EFI_GRAPHICS_OUTPUT_BLT_PIXEL color) {
     draw_text(((INTN)sw-text_width(text,scale))/2,y,scale,text,color);
 }
 
+/* Fill the framebuffer with a subtle radial dark-gray gradient. */
 static void draw_background(void) {
     for (UINTN y=0; y<sh; y++) {
         INTN dy=(INTN)y-(INTN)sh/2;
@@ -135,6 +147,8 @@ static void draw_background(void) {
     }
 }
 
+/* The Mint and Windows icons are drawn from simple framebuffer primitives. */
+/* Draw the current Linux Mint mark using the same font as the labels. */
 static void draw_mint_icon(INTN x, INTN y, INTN size) {
     INTN radius=size/5;
     round_rect(x,y,size,size,radius,col(244,246,248));
@@ -145,6 +159,7 @@ static void draw_mint_icon(INTN x, INTN y, INTN size) {
               y+(size-7*scale)/2,scale,"m",col(255,255,255));
 }
 
+/* Draw the Windows mark as four equally sized blue panes. */
 static void draw_windows_icon(INTN x, INTN y, INTN size) {
     INTN gap=size/12;
     INTN pane=(size-gap)/2;
@@ -155,6 +170,7 @@ static void draw_windows_icon(INTN x, INTN y, INTN size) {
     rect(x+pane+gap,y+pane+gap,pane,pane,blue);
 }
 
+/* Redraw the complete selector, including selection, status, and countdown. */
 static EFI_STATUS draw(UINTN selected, UINTN seconds, BOOLEAN paused, BOOLEAN complete,
                        EFI_STATUS boot_status) {
     EFI_GRAPHICS_OUTPUT_BLT_PIXEL card=col(43,46,54);
@@ -236,12 +252,14 @@ static EFI_STATUS draw(UINTN selected, UINTN seconds, BOOLEAN paused, BOOLEAN co
 }
 
 static EFI_STATUS start_selected_image(EFI_HANDLE image, UINTN selected) {
+    /* Keep this order aligned with the two cards and selection indices in draw(). */
     static CHAR16 *paths[] = {
         L"\\EFI\\ubuntu\\shimx64.efi",
         L"\\EFI\\Microsoft\\Boot\\bootmgfw.efi"
     };
     EFI_HANDLE *handles=NULL;
     UINTN handle_count=0;
+    /* EFI file paths are relative to each filesystem handle discovered here. */
     EFI_STATUS last_status=uefi_call_wrapper(BS->LocateHandleBuffer,5,ByProtocol,
                                               &gEfiSimpleFileSystemProtocolGuid,
                                               NULL,&handle_count,&handles);
@@ -255,6 +273,7 @@ static EFI_STATUS start_selected_image(EFI_HANDLE image, UINTN selected) {
             continue;
         }
         EFI_HANDLE child=NULL;
+        /* LoadImage with BootPolicy FALSE enforces firmware image verification. */
         EFI_STATUS status=uefi_call_wrapper(BS->LoadImage,6,FALSE,image,device_path,
                                              NULL,0,&child);
         uefi_call_wrapper(BS->FreePool,1,device_path);
@@ -279,6 +298,7 @@ static EFI_STATUS start_selected_image(EFI_HANDLE image, UINTN selected) {
 
 EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *st) {
     InitializeLib(image,st);
+    /* Require a usable GOP framebuffer before allocating or drawing the UI. */
     EFI_STATUS status=uefi_call_wrapper(BS->LocateProtocol,3,&gEfiGraphicsOutputProtocolGuid,
                                         NULL,(VOID**)&gop);
     if(EFI_ERROR(status)) { Print(L"Graphics Output Protocol unavailable.\n"); return status; }
@@ -305,6 +325,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *st) {
     UINTN selected=0, seconds=10;
     BOOLEAN paused=FALSE, complete=FALSE, boot_error=FALSE;
     EFI_STATUS boot_status=EFI_SUCCESS;
+    /* WaitForEvent uses index 0 for keys and index 1 for the periodic timer. */
     EFI_EVENT events[2]={ST->ConIn->WaitForKey,timer};
     status=draw(selected,seconds,paused,complete,EFI_SUCCESS);
     if(EFI_ERROR(status)) {
@@ -316,6 +337,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *st) {
     }
     while(TRUE) {
         UINTN idx=0;
+        /* Wait for either a keypress or one countdown tick. */
         status=uefi_call_wrapper(BS->WaitForEvent,3,2,events,&idx);
         if(EFI_ERROR(status)) break;
         if(idx==1) {
@@ -325,6 +347,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *st) {
                     complete=TRUE;
                     status=draw(selected,seconds,paused,complete,EFI_SUCCESS);
                     if(EFI_ERROR(status)) break;
+                    /* If the child returns, keep the selector available for recovery. */
                     boot_status=start_selected_image(image,selected);
                     boot_error=TRUE;
                     paused=TRUE;
