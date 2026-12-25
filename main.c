@@ -5,6 +5,10 @@ static EFI_GRAPHICS_OUTPUT_PROTOCOL *gop;
 static UINTN sw, sh;
 static EFI_GRAPHICS_OUTPUT_BLT_PIXEL *pixels;
 
+static const char sbat[] __attribute__((section(".sbat"), used)) =
+    "sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md\n"
+    "minimalboot,1,MinimalBoot,MinimalBoot,1,https://github.com/carrri2022/MinimalBoot\n";
+
 static const char glyph_chars[] =
     " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.!-";
 static const UINT8 glyphs[][7] = {

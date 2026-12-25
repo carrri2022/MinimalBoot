@@ -12,7 +12,8 @@ main.o: main.c
 MinimalBoot.so: main.o
 	ld -nostdlib -znocombreloc -T $(LDS) -shared -Bsymbolic $(CRT) main.o -L$(LIBDIR) -lefi -lgnuefi -o $@
 MinimalBoot.efi: MinimalBoot.so
-	objcopy -j .text -j .rodata -j .sdata -j .data -j .dynamic -j .dynsym -j .rel -j .rela -j .reloc --subsystem=10 -O pei-x86-64 $< $@
+	objcopy -j .text -j .rodata -j .sdata -j .data -j .dynamic -j .dynsym -j .rel -j .rela -j .reloc -j .sbat --subsystem=10 -O pei-x86-64 $< $@
+	objdump -h $@ | grep -q '\.sbat'
 clean:
 	rm -f main.o MinimalBoot.so MinimalBoot.efi
 .PHONY: all clean
